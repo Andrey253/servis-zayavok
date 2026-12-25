@@ -1,0 +1,103 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Сервис заявок: прототип</title>
+<meta name="claude:search" content="Демо-прототип сервиса передачи заявок мастерам: анкета клиента, лента заказов с выкупом контакта и кабинет управления. Оплата имитируется.">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f4;--card:#fff;--ink:#13293d;--mute:#5b6b7a;--line:#cbd5dd;--act:#0b7a75;--on:#fff;--warn:#b54708;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1b26;--card:#182836;--ink:#e8eff4;--mute:#9db0bf;--line:#334a5c;--act:#4fc4bc;--on:#08201f;--warn:#f5a45d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1b26;--card:#182836;--ink:#e8eff4;--mute:#9db0bf;--line:#334a5c;--act:#4fc4bc;--on:#08201f;--warn:#f5a45d;color-scheme:dark}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Golos Text',system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}h1{font-size:24px;margin:4px 0}h2{font-size:18px;margin:20px 0 8px}
+nav{display:flex;gap:4px;margin:12px 0}nav button{flex:1}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--card)}
+input:not([type=checkbox]),select,textarea{width:100%;margin:4px 0 10px}
+button{cursor:pointer}button.go,nav .on{background:var(--act);color:var(--on);border-color:var(--act);font-weight:600}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.t{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--act);border-radius:4px 12px 12px 4px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+.m{color:var(--mute);font-size:14px}.w{color:var(--warn);font-weight:600}.lock{border:2px dashed var(--line);padding:8px;margin:8px 0;text-align:center}
+.r{display:flex;flex-wrap:wrap;gap:6px;align-items:center}img{width:72px;height:72px;object-fit:cover;border-radius:6px;margin-right:6px}
+</style></head><body><main>
+<h1>Мастер рядом</h1><div class="m">Прототип: оплата имитируется, данные не отправляются и пропадают при перезагрузке. Вводите только вымышленные.</div>
+<nav id="nav"></nav><div id="msg" class="w" role="status"></div><div id="v"></div></main>
+<script>
+const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const S={tab:'client',me:1,role:'Владелец',
+cities:[{n:'Москва и область',tz:'Europe/Moscow',d:['ЦАО','САО','ЮАО','м. Выхино','Химки'],on:1},{n:'Санкт-Петербург',tz:'Europe/Moscow',d:['Центральный','Приморский','м. Купчино'],on:0}],
+services:['Ремонт бытовой техники','Клининг'],price:{},
+masters:[{id:1,n:'Мастер Алексей',c:0,s:[0,1],d:['ЦАО','САО'],ok:1,pack:2},{id:2,n:'Мастер Борис',c:0,s:[0],d:['ЦАО'],ok:1,pack:0}],
+leads:[{id:101,c:0,s:0,d:'ЦАО',u:'Сегодня',text:'Стиральная машина не сливает воду',contact:'+7 900 000-00-00 (тест)',ph:[],at:Date.now()}],
+pays:[],claims:[]};
+const price=(c,s)=>S.price[c+'-'+s]??(s?300:400);
+const $=i=>document.getElementById(i);
+const opt=(a,sel)=>a.map(([v,l])=>`<option value="${e(v)}"${v==sel?' selected':''}>${e(l)}</option>`).join('');
+const me=()=>S.masters.find(m=>m.id==S.me);
+const act=()=>S.cities.map((c,i)=>[i,c.n]).filter(([i])=>S.cities[i].on);
+const time=(t,c)=>new Date(t).toLocaleString('ru-RU',{timeZone:S.cities[c].tz,dateStyle:'short',timeStyle:'short'});
+const imgs=a=>a.map(u=>`<img src="${u}" alt="фото">`).join('');
+const btn=(a,l,id='',k='')=>`<button class="${k}" data-a="${a}" data-id="${id}">${l}</button>`;
+let city=0,files=[];
+const head=l=>`<b>№${l.id}, ${e(S.services[l.s])}</b><div class="m">${e(S.cities[l.c].n)}, ${e(l.d)}. ${e(l.u)}. ${time(l.at,l.c)}</div><p>${e(l.text)}</p>${imgs(l.ph)}`;
+
+const views={
+client(){const a=act();if(!a.length)return 'Приём заявок временно закрыт.';if(!S.cities[city].on)city=a[0][0];
+return `<h2>Оставить заявку</h2>${a.length>1?`Город<select id="city">${opt(a,city)}</select>`:''}
+Услуга<select id="srv">${opt(S.services.map((s,i)=>[i,s]))}</select>
+Округ или метро<select id="dist">${opt(S.cities[city].d.map(d=>[d,d]))}</select>
+Срочность<select id="urg">${opt(['Сегодня','Завтра','В течение недели'].map(x=>[x,x]))}</select>
+Что случилось<textarea id="text" rows="3"></textarea>
+Фото, до трёх<input type="file" id="ph" accept="image/*" multiple><div>${imgs(files)}</div>
+Телефон<input id="tel" inputmode="tel" placeholder="+7 900 000-00-00">${btn('send','Отправить заявку','','go')}`},
+master(){const m=me();
+let h=`Вы вошли как<select id="me">${opt(S.masters.map(x=>[x.id,x.n]),S.me)}</select>`;
+if(!m.ok)h+='<p class="w">Анкета ждёт одобрения в кабинете.</p>';else{
+h+=`<div class="r"><b>В пакете: ${m.pack}</b>${btn('pack','Купить 5 контактов за 1500 ₽')}</div><h2>Лента заказов</h2>`;
+const list=S.leads.filter(l=>l.c==m.c&&m.s.includes(l.s)&&m.d.includes(l.d)&&(!l.own||l.own==m.id)).reverse();
+h+=list.map(l=>{let b;if(l.own){const c=S.claims.find(c=>c.lead==l.id);
+b=`<div class="lock"><b>${e(l.contact)}</b></div>`+(c?`<div class="m">Замена: ${c.st}</div>`:Date.now()-l.opened<36e5?`Замена брака (в течение часа), скриншот<input type="file" accept="image/*" id="scr${l.id}">${btn('claim','Запросить замену',l.id)}`:'<div class="m">Срок замены истёк.</div>')}
+else b=`<div class="lock">Контакт скрыт</div><div class="r">${btn('buy',`Открыть за ${price(l.c,l.s)} ₽`,l.id,'go')}${m.pack?btn('use','Списать из пакета',l.id):''}</div>`;
+return `<div class="t">${head(l)}${b}</div>`}).join('')||'<p>Подходящих заявок пока нет. Отправьте заявку на вкладке «Клиент».</p>'}
+return h+`<h2>Новая анкета мастера</h2>Имя<input id="mn">Город<select id="mc">${opt(act())}</select>
+Услуги<div>${S.services.map((s,i)=>`<label><input type="checkbox" class="ms" value="${i}"> ${e(s)}</label><br>`).join('')}</div>
+Районы через запятую<input id="md" placeholder="ЦАО, САО">${btn('reg','Отправить на проверку')}`},
+admin(){const own=S.role=='Владелец';
+let h=`Роль<select id="role">${opt([['Владелец','Владелец'],['Проверяющий','Проверяющий']],S.role)}</select><h2>Анкеты на проверке</h2>`
++(S.masters.filter(m=>!m.ok).map(m=>`<div class="t">${e(m.n)}<div class="m">${e(S.cities[m.c].n)}: ${e(m.d.join(', '))}</div>${btn('ok','Одобрить',m.id,'go')}</div>`).join('')||'<div class="m">Новых анкет нет.</div>')
++'<h2>Замены брака</h2>'+(S.claims.map((c,i)=>`<div class="t">Заявка №${c.lead}, ${c.st}<br>${imgs([c.img])}${c.st=='на проверке'?`<div class="r">${btn('yes','Вернуть 1 в пакет',i,'go')}${btn('no','Отклонить',i)}</div>`:''}</div>`).join('')||'<div class="m">Обращений нет.</div>');
+if(own)h+='<h2>Города</h2>'+S.cities.map((c,i)=>`<div class="r">${btn('city',c.on?'Выключить':'Включить',i)} ${e(c.n)}</div>`).join('')
++'<h2>Услуги и тарифы, ₽</h2>'+S.cities.map((c,i)=>c.on?S.services.map((s,j)=>`${e(c.n)}: ${e(s)}<input type="number" min="1" data-p="${i}-${j}" value="${price(i,j)}">`).join(''):'').join('')
++`<input id="ns" placeholder="Новая услуга">${btn('srv','Добавить услугу')}`;
+const csv=r=>r.map(x=>x.map(v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}).join(';')).join('\n');
+if(own)h+=`<h2>Выгрузка для таблиц</h2>Заявки<textarea rows="4" readonly>${e(csv([['номер','город','услуга','район','контакт','мастер'],...S.leads.map(l=>[l.id,S.cities[l.c].n,S.services[l.s],l.d,l.contact,l.own||''])]))}</textarea>
+Оплаты<textarea rows="4" readonly>${e(csv([['дата','мастер','операция','рубли'],...S.pays]))}</textarea>`;
+return h}};
+
+function draw(){$('nav').innerHTML=[['client','Клиент'],['master','Мастер'],['admin','Кабинет']].map(([k,l])=>btn('tab',l,k,S.tab==k?'on':'')).join('');$('v').innerHTML=views[S.tab]()}
+const say=t=>$('msg').textContent=t;
+const read=f=>new Promise(r=>{const x=new FileReader;x.onload=()=>r(x.result);x.readAsDataURL(f)});
+const pay=(what,sum)=>S.pays.push([new Date().toLocaleString('ru-RU'),me().n,what,sum]);
+
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;say('');
+if(a=='tab')S.tab=id;
+if(a=='send'){const text=$('text').value.trim(),tel=$('tel').value.trim();if(!text||tel.replace(/\D/g,'').length<10)return say('Опишите задачу и укажите телефон (не меньше 10 цифр).');
+const l={id:101+S.leads.length,c:city,s:+$('srv').value,d:$('dist').value,u:$('urg').value,text,contact:tel,ph:files,at:Date.now()};S.leads.push(l);files=[];
+const n=S.masters.filter(m=>m.ok&&m.c==l.c&&m.s.includes(l.s)&&m.d.includes(l.d)).length;say(`Заявка №${l.id} принята. Уведомление получили мастеров: ${n}.`)}
+if(a=='buy'||a=='use'){const l=S.leads.find(l=>l.id==id),m=me();if(l.own)return say('Контакт уже выкуплен.');
+if(a=='use'){if(!m.pack)return;m.pack--;pay('из пакета, заявка '+id,0)}else pay('контакт, заявка '+id,price(l.c,l.s));
+l.own=m.id;l.opened=Date.now();say('Контакт открыт. Другим мастерам заявка больше не видна.')}
+if(a=='pack'){me().pack+=5;pay('пакет 5',1500);say('Демо-оплата прошла.')}
+if(a=='claim'){const f=$('scr'+id).files[0];if(!f)return say('Приложите скриншот.');const img=await read(f);if(!S.claims.some(c=>c.lead==id))S.claims.push({lead:+id,m:S.me,st:'на проверке',img})}
+if(a=='yes'||a=='no'){const c=S.claims[id];if(c.st!='на проверке')return;c.st=a=='yes'?'одобрена':'отклонена';if(a=='yes')S.masters.find(m=>m.id==c.m).pack++}
+if(a=='reg'){const n=$('mn').value.trim(),s=[...document.querySelectorAll('.ms:checked')].map(x=>+x.value),d=$('md').value.split(',').map(x=>x.trim()).filter(Boolean);
+if(!n||!s.length||!d.length)return say('Укажите имя, услуги и районы.');S.me=S.masters.length+1;S.masters.push({id:S.me,n,c:+$('mc').value,s,d,ok:0,pack:0})}
+if(a=='ok')S.masters.find(m=>m.id==id).ok=1;
+if(a=='city')S.cities[id].on^=1;
+if(a=='srv'){const n=$('ns').value.trim();if(n)S.services.push(n)}
+draw()});
+document.addEventListener('change',async ev=>{const t=ev.target;
+if(t.id=='me'){S.me=+t.value;draw()}if(t.id=='role'){S.role=t.value;draw()}
+if(t.id=='city'){city=+t.value;$('dist').innerHTML=opt(S.cities[city].d.map(d=>[d,d]))}
+if(t.id=='ph'){if(t.files.length>3)say('Взяты первые три фото.');files=await Promise.all([...t.files].slice(0,3).map(read));t.nextElementSibling.innerHTML=imgs(files)}
+if(t.dataset.p&&+t.value>0){S.price[t.dataset.p]=+t.value;draw()}});
+draw();
+</script></body></html>
